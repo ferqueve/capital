@@ -6,6 +6,8 @@
 .coffee-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 15px;border-radius:10px;background:#ffdd00;color:#262626!important;text-decoration:none;font-weight:750;font-size:14px;line-height:1.35;border:1px solid #e4c800}.coffee-link:hover{background:#f4cf00}.sidebar .coffee-link{display:flex;margin:18px 8px 0}.coffee-panel{margin-top:22px;padding:16px 18px;border:1px solid #e4dfcf;border-radius:12px;background:#faf8ef;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.coffee-panel strong{display:block}.coffee-panel p{margin:4px 0 0;color:#647570;font-size:13px}.coffee-panel .coffee-link{flex:none}@media(max-width:700px){.sidebar .coffee-link{margin:10px 8px}.coffee-panel .coffee-link{width:100%}}
 
 .brandcoin{width:29px;height:29px;display:grid;place-items:center;border:2px solid currentColor;border-radius:50%;font:700 22px/1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:inset 0 0 0 2px var(--lime);padding-bottom:1px}
+
+.visitor-count{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;margin:0 0 20px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--muted);font-size:13px}.visitor-count[hidden]{display:none}.visitor-count strong{font-weight:750;color:var(--green);font-variant-numeric:tabular-nums}
 </style></head><body><div class="mobilebar"><strong>Capital</strong><button id="menu" aria-expanded="false">☰ Menú</button></div><div class="layout"><aside id="sidebar" class="sidebar"></aside><main class="main" id="main"></main></div><script>
 (()=>{
 
@@ -72,6 +74,7 @@ const initial=()=>({seen:{},answers:{},completed:{},last:[0,0],positions:{},scen
 let state=initial();let storageOK=true;try{let raw=localStorage.getItem(KEY);if(raw){let obj=JSON.parse(raw);state={...initial(),...obj};}}catch(e){storageOK=false}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){storageOK=false}}
 let view="home",u=0,s=0,choice=null;
+let publicVisits=null;
 let main=document.getElementById("main"),side=document.getElementById("sidebar");
 const slides=["Inicio","Teoría","Evaluación","Teoría","Teoría","Laboratorio","Evaluación","Evaluación","Cierre"];
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -86,8 +89,27 @@ function coffeeLink(){return '<a class="coffee-link" href="https://buymeacoffee.
 function coffeePanel(){return '<div class="coffee-panel"><div><strong>¿Te está siendo útil Capital?</strong><p>Si querés, ayudá a mantener este curso gratuito y a crear nuevos contenidos.</p></div>'+coffeeLink()+'</div>'}
 function renderSidebar(){side.innerHTML='<div class="brand"><div class="brandmark" aria-hidden="true"><span class="brandcoin">$</span></div><div><strong>Capital</strong><small>Educación financiera</small></div></div><button class="navbtn '+(view==="home"?"active":"")+'" data-act="home"><span class="navnum">⌂</span>Inicio</button><button class="navbtn '+(view==="scenario"?"active":"")+'" data-act="scenario"><span class="navnum">◎</span>Simulador integral</button><button class="navbtn '+(view==="plan"?"active":"")+'" data-act="plan"><span class="navnum">✎</span>Mi plan financiero</button><div class="navlabel">Programa</div>'+units.map((x,i)=>'<button class="navbtn '+(view==="lesson"&&i===u?"active ":"")+(state.completed[i]?"done":"")+'" data-act="unit:'+i+'"><span class="navnum">'+(state.completed[i]?"✓":String(i+1).padStart(2,"0"))+'</span>'+esc(x.title)+'</button>').join("")+'<button class="navbtn '+(view==="sources"?"active":"")+'" data-act="sources"><span class="navnum">↗</span>Fuentes y ayuda</button>'+coffeeLink()+'<div class="sidebar-foot"><b>Tu avance</b><div class="sideprogress"><i style="width:'+done()/8*100+'%"></i></div>'+done()+' de 8 unidades completadas<br><span>Progreso guardado en este navegador.</span></div>'}
 function renderTop(crumb){return '<div class="topbar"><div class="crumb">'+crumb+'</div><span class="pill">'+(storageOK?"● Progreso local":"● Sin guardado disponible")+'</span></div>'}
+function visitorCountMarkup(){return '<div id="visitor-count" class="visitor-count"'+(publicVisits===null?' hidden':'')+'><span>Visitas registradas en Capital:</span><strong id="public-visits">'+esc(publicVisits??"")+'</strong></div>'}
+function initAnalytics(){
+  // Production only: offline study and local testing are not counted.
+  if(location.hostname.toLowerCase()!=="capital.aprobalo.com")return;
+  const tracker=document.createElement("script");
+  tracker.setAttribute("data-goatcounter","https://aprobalo.goatcounter.com/count");
+  tracker.async=true;
+  tracker.src="https://gc.zgo.at/count.js";
+  document.head.appendChild(tracker);
+  // Optional public count; the course never waits for it.
+  if(typeof fetch!=="function")return;
+  fetch("https://aprobalo.goatcounter.com/counter/TOTAL.json",{credentials:"omit"})
+    .then(response=>{if(!response.ok)throw new Error("Counter unavailable");return response.json()})
+    .then(data=>{if(typeof data.count!=="string"&&typeof data.count!=="number")return;
+      publicVisits=String(data.count);
+      const box=document.getElementById("visitor-count"),count=document.getElementById("public-visits");
+      if(box&&count){count.textContent=publicVisits;box.hidden=false}
+    }).catch(()=>{});
+}
 function dashboard(){let next=units.findIndex((x,i)=>!state.completed[i]); if(next<0)next=0; let start=state.last[0];if(state.completed[start]&&!state.completed[next])start=next;
-main.innerHTML=renderTop("Aprendizaje / Inicio")+'<section class="hero"><div><div class="eyebrow">Tu formación financiera</div><h1>Tomá el control de tu dinero.</h1><p>Comprendé tus decisiones, experimentá con escenarios y construí un plan financiero propio. A tu ritmo, desde Uruguay.</p>'+linkBtn(done()===8?"Repasar el curso":seen(start).length?"Continuar estudiando":"Comenzar el curso","resume")+'</div><div class="heroart" aria-hidden="true"><div class="artcard"><div class="small">Formación · 24 horas estimadas</div><strong>Capital</strong><div class="artbars">'+[24,39,35,55,70,66,95].map(h=>'<b style="height:'+h+'%"></b>').join("")+'</div></div></div></section><div class="stats"><div class="stat"><strong>'+done()+'/8</strong><span>Unidades completadas</span></div><div class="stat"><strong>'+correctCount()+'/24</strong><span>Respuestas correctas</span></div><div class="stat"><strong>'+Math.round(Object.values(state.seen).reduce((a,b)=>a+b.length,0)/72*100)+'%</strong><span>Diapositivas vistas</span></div></div><div class="sectionhead"><h2>Programa del curso</h2><span class="small">8 unidades</span></div><div class="grid">'+units.map((x,i)=>'<button class="card unitcard" data-act="unit:'+i+'"><div class="unithead"><span class="unitbadge" style="background:'+x.color+'">Unidad '+String(i+1).padStart(2,"0")+'</span><span class="small">'+(state.completed[i]?"✓ Completada":"9 diapositivas")+'</span></div><h3>'+esc(x.title)+'</h3><p>'+esc(x.desc)+'</p><div class="progress"><i style="width:'+progress(i)+'%"></i></div><div class="unitfooter"><span>'+progress(i)+'% visto</span><b>'+ (seen(i).length?"Continuar":"Empezar")+' →</b></div></button>').join("")+'</div><div class="banner"><div><h3>Laboratorio integral</h3><p>Una economía ficticia, decisiones encadenadas y un balance que cambia.</p></div>'+linkBtn("Abrir simulación","scenario","secondary")+'</div><div class="note">Curso educativo. Las cifras y escenarios son hipotéticos y no constituyen recomendaciones de inversión.</div>'}
+main.innerHTML=renderTop("Aprendizaje / Inicio")+'<section class="hero"><div><div class="eyebrow">Tu formación financiera</div><h1>Tomá el control de tu dinero.</h1><p>Comprendé tus decisiones, experimentá con escenarios y construí un plan financiero propio. A tu ritmo, desde Uruguay.</p>'+linkBtn(done()===8?"Repasar el curso":seen(start).length?"Continuar estudiando":"Comenzar el curso","resume")+'</div><div class="heroart" aria-hidden="true"><div class="artcard"><div class="small">Formación · 24 horas estimadas</div><strong>Capital</strong><div class="artbars">'+[24,39,35,55,70,66,95].map(h=>'<b style="height:'+h+'%"></b>').join("")+'</div></div></div></section><div class="stats"><div class="stat"><strong>'+done()+'/8</strong><span>Unidades completadas</span></div><div class="stat"><strong>'+correctCount()+'/24</strong><span>Respuestas correctas</span></div><div class="stat"><strong>'+Math.round(Object.values(state.seen).reduce((a,b)=>a+b.length,0)/72*100)+'%</strong><span>Diapositivas vistas</span></div></div>'+visitorCountMarkup()+'<div class="sectionhead"><h2>Programa del curso</h2><span class="small">8 unidades</span></div><div class="grid">'+units.map((x,i)=>'<button class="card unitcard" data-act="unit:'+i+'"><div class="unithead"><span class="unitbadge" style="background:'+x.color+'">Unidad '+String(i+1).padStart(2,"0")+'</span><span class="small">'+(state.completed[i]?"✓ Completada":"9 diapositivas")+'</span></div><h3>'+esc(x.title)+'</h3><p>'+esc(x.desc)+'</p><div class="progress"><i style="width:'+progress(i)+'%"></i></div><div class="unitfooter"><span>'+progress(i)+'% visto</span><b>'+ (seen(i).length?"Continuar":"Empezar")+' →</b></div></button>').join("")+'</div><div class="banner"><div><h3>Laboratorio integral</h3><p>Una economía ficticia, decisiones encadenadas y un balance que cambia.</p></div>'+linkBtn("Abrir simulación","scenario","secondary")+'</div><div class="note">Curso educativo. Las cifras y escenarios son hipotéticos y no constituyen recomendaciones de inversión.</div>'}
 function go(i,j){view="lesson";u=Math.max(0,Math.min(7,i));s=Math.max(0,Math.min(8,j));choice=null;state.last=[u,s];state.positions[u]=s;if(!state.seen[u])state.seen[u]=[];if(!state.seen[u].includes(s))state.seen[u].push(s);save();render();window.scrollTo(0,0)}
 function quizIndex(){return s===2?0:s===6?1:2}
 function quizHTML(un){let q=quizIndex(),a=state.answers[u+"-"+q], data=un.quiz[q];let selected=choice!==null?choice:a?.selected;
@@ -144,6 +166,7 @@ document.addEventListener("input",e=>{let el=e.target;if(el.dataset.lab){let id=
 document.addEventListener("keydown",e=>{if(view!=="lesson"||["INPUT","TEXTAREA","SELECT","BUTTON"].includes(document.activeElement?.tagName))return;if(e.key==="ArrowRight"&&s<8)go(u,s+1);if(e.key==="ArrowLeft"&&s>0)go(u,s-1)});
 document.getElementById("menu").addEventListener("click",()=>{let open=side.classList.toggle("open");document.getElementById("menu").setAttribute("aria-expanded",String(open))});
 render();
+initAnalytics();
 
 })();
 </script></body></html>
